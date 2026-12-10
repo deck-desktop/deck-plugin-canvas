@@ -136,6 +136,9 @@ const teamOf = (tab: string) => (tab.startsWith("team:") ? tab.slice(5) : null);
 
 /** Which board was open in each project, kept across mounts, like Notes does for its notes. */
 const lastBoard = new Map<string, string>();
+/** Where each board was panned and zoomed to, and its tool, by store key, kept across mounts (a tab
+ *  switch unmounts the board). Only this view: never saved (serializeAsJSON drops it) nor sent. */
+const lastView = new Map<string, { scrollX: number; scrollY: number; zoom: unknown; activeTool: unknown }>();
 
 
 /**
@@ -490,11 +493,12 @@ function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams
       }
       savedFileIds.current = new Set(Object.keys(files));
       lastSaved.current = serializeAsJSON(scene.elements ?? [], appState, {}, "local");
+      const view = lastView.get(key);
       setInitialData({
         elements: scene.elements ?? [],
-        appState: { ...appState, theme: "dark" },
+        appState: { ...appState, ...view, theme: "dark" },
         files,
-        scrollToContent: true,
+        scrollToContent: !view,
       });
       setLoading(false);
     }).catch((e) => {
@@ -508,6 +512,7 @@ function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams
 
   const onChange = (elements: readonly any[], appState: any, files: any) => {
     placeGrid(appState);
+    if (appState) lastView.set(key, { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom, activeTool: appState.activeTool });
     // Excalidraw gates an embeddable's inner content behind an activation click: the first
     // press only selects the element, so a button needed two clicks to fire. Promoting it to
     // "active" as soon as it is hovered means the press lands on the button itself.
