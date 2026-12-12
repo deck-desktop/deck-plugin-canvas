@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2 (2026-12-12)
+
+- Each board keeps its pan, zoom and tool when its tab is switched away and back.
+
 ## 1.5.1 (2026-11-12)
 
 - A board shared with a team catches up every 2 minutes, so a change missed while a connection
