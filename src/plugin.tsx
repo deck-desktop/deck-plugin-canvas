@@ -107,8 +107,10 @@ const style = document.createElement("style");
 style.dataset.plugin = "canvas";
 style.textContent = excalidrawCss + DECK_THEME;
 document.head.appendChild(style);
-// Boards shared with a team keep in step with the Canvas tab closed too (teamboards.ts).
-void startTeamBoards().catch((e) => console.warn("[canvas] starting the team boards failed", e));
+// Boards shared with a team keep in step with the Canvas tab closed too (teamboards.ts). Not on Deck's phone app
+// (where window.__deck.mobile is), which imports this file for its Mobile view: the PC's copy is the one in the teams.
+const onPhone = !!(window as unknown as { __deck?: { mobile?: unknown } }).__deck?.mobile;
+if (!onPhone) void startTeamBoards().catch((e) => console.warn("[canvas] starting the team boards failed", e));
 
 export function dispose() {
   stopTeamBoards();
@@ -721,3 +723,6 @@ function TeamBar({ teams, team, saving, onShare }: {
     </div>
   );
 }
+
+// Its tab on Deck's phone app: the project's boards, to look at and draw on (mobile/Mobile.tsx).
+export { Mobile } from "./mobile/Mobile";
