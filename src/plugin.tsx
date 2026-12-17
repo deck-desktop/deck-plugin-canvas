@@ -380,8 +380,10 @@ function isLight(hex: string): boolean {
   return 0.2126 * lin(m[1]) + 0.7152 * lin(m[2]) + 0.0722 * lin(m[3]) > 0.4;
 }
 
-function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams, team, here, onShare }: {
+export function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams, team, here, onShare, phone }: {
   storeKey: string;
+  /** Drawn on Deck's phone app (mobile/Mobile.tsx): without the Share control, which is the PC's. */
+  phone?: boolean;
   /** Set for a board always shared with a team (teamboards.ts): its id there. */
   teamBoard?: string;
   runInTerminal: (label: string, command: string) => void;
@@ -597,9 +599,9 @@ function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams
           },
         }}
       >
-        <Footer>
+        {!phone && <Footer>
           <TeamBar teams={teams} team={team} saving={saving} onShare={onShare} />
-        </Footer>
+        </Footer>}
       </Excalidraw>}
 
       {/* The Link and Button entries that used to sit here were removed as unused. Buttons
