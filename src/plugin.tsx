@@ -24,6 +24,7 @@ import { TerminalSquare, FileCog, ExternalLink, Loader2, Share2, Copy, Pencil, T
 import { subscribeTeams, teamsView } from "../shim/p2p.js";
 import { attachBoard, boardChanged, boardPointer, boardViewers, canManage, deleteTeamBoard, renameTeamBoard, shareAlways, startTeamBoards, stopTeamBoards, subscribeTeamBoards, teamBoardKey, teamBoards, teamBoardsVersion, type Viewer } from "./teamboards";
 
+import { backupKey, boardsKey, DEFAULT_BOARDS, filesKey, newId, projectKey, sceneKey, teamOf, type BoardRef } from "./keys";
 import {
   configRead, configWrite, openExternal, openFile, runScriptNow, type ScriptJob,
 } from "../shim/bridge.js";
@@ -106,33 +107,15 @@ const style = document.createElement("style");
 style.dataset.plugin = "canvas";
 style.textContent = excalidrawCss + DECK_THEME;
 document.head.appendChild(style);
-// Boards shared with a team keep in step with the Canvas tab closed too (teamboards.ts).
-void startTeamBoards().catch((e) => console.warn("[canvas] starting the team boards failed", e));
+// Boards shared with a team keep in step with the Canvas tab closed too (teamboards.ts). Not on Deck's phone app
+// (where window.__deck.mobile is), which imports this file for its Mobile view: the PC's copy is the one in the teams.
+const onPhone = !!(window as unknown as { __deck?: { mobile?: unknown } }).__deck?.mobile;
+if (!onPhone) void startTeamBoards().catch((e) => console.warn("[canvas] starting the team boards failed", e));
 
 export function dispose() {
   stopTeamBoards();
   style.remove();
 }
-
-/** Folder-derived key, so the drawer follows the project rather than a workspace uuid. */
-const projectKey = (cwd: string) =>
-  `canvas-${(cwd || "home").replace(/[^a-z0-9]+/gi, "-").toLowerCase().replace(/^-|-$/g, "")}`;
-
-/**
- * A project's boards, in tab order, in `<project>-boards`.
- *
- * The first board's id is "" and it is stored under the project key itself, which is where the
- * one board a project had before there could be several already lives: it needs no migration.
- * Every other board is `<project>_<id>` (a project key never holds "_"). No list on disk means
- * the project has only that first board.
- */
-interface BoardRef { id: string; name: string }
-const boardsKey = (project: string) => `${project}-boards`;
-const sceneKey = (project: string, id: string) => (id ? `${project}_${id}` : project);
-const DEFAULT_BOARDS: BoardRef[] = [{ id: "", name: "Board" }];
-const newId = () => Math.random().toString(36).slice(2, 10);
-/** A board always shared with a team is a tab id `team:<id>` (teamboards.ts), beside the project's own. */
-const teamOf = (tab: string) => (tab.startsWith("team:") ? tab.slice(5) : null);
 
 /** Which board was open in each project, kept across mounts, like Notes does for its notes. */
 const lastBoard = new Map<string, string>();
@@ -140,20 +123,6 @@ const lastBoard = new Map<string, string>();
  *  switch unmounts the board). Only this view: never saved (serializeAsJSON drops it) nor sent. */
 const lastView = new Map<string, { scrollX: number; scrollY: number; zoom: unknown; activeTool: unknown }>();
 
-
-/**
- * Pictures live in their own file, `<key>-files`, beside the scene.
- *
- * They used to be inside the scene, as data URLs, so a board with a few screenshots was 13.8MB:
- * re-serialised on every pointer move while drawing (to see whether anything changed) and rewritten
- * 800ms after every stroke. The scene alone is a few kilobytes; pictures change only when one is
- * added, and only then is their file written. A board saved the old way still loads: its pictures
- * are moved to the new file first, before the scene is next saved without them.
- */
-const filesKey = (key: string) => `${key}-files`;
-
-/** What a live share (since removed) kept of a board, `<key>-share-backup`: cleared with the board. */
-const backupKey = (key: string) => `${key}-share-backup`;
 
 /** The attribute TabStrip puts on each tab (for drag-reordering), read here to know which tab
  *  was right-clicked without a change to TabStrip itself. */
@@ -411,8 +380,10 @@ function isLight(hex: string): boolean {
   return 0.2126 * lin(m[1]) + 0.7152 * lin(m[2]) + 0.0722 * lin(m[3]) > 0.4;
 }
 
-function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams, team, here, onShare }: {
+export function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams, team, here, onShare, phone }: {
   storeKey: string;
+  /** Drawn on Deck's phone app (mobile/Mobile.tsx): without the Share control, which is the PC's. */
+  phone?: boolean;
   /** Set for a board always shared with a team (teamboards.ts): its id there. */
   teamBoard?: string;
   runInTerminal: (label: string, command: string) => void;
@@ -628,9 +599,9 @@ function Board({ storeKey: key, teamBoard, runInTerminal: onRunInTerminal, teams
           },
         }}
       >
-        <Footer>
+        {!phone && <Footer>
           <TeamBar teams={teams} team={team} saving={saving} onShare={onShare} />
-        </Footer>
+        </Footer>}
       </Excalidraw>}
 
       {/* The Link and Button entries that used to sit here were removed as unused. Buttons
@@ -754,3 +725,6 @@ function TeamBar({ teams, team, saving, onShare }: {
     </div>
   );
 }
+
+// Its tab on Deck's phone app: the project's boards, to look at and draw on (mobile/Mobile.tsx).
+export { Mobile } from "./mobile/Mobile";
